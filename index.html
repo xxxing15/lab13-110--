@@ -1,519 +1,582 @@
+
+```html
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-    <title>实验十二：小球在斜坡上运动 - 速度可调并本地存储</title>
+    <title>JavaScript特效放大镜 - 支持滚轮缩放</title>
     <style>
         * {
-            user-select: none; /* 避免拖动下拉时误选文字，不影响功能 */
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none; /* 避免拖动图片时产生干扰 */
         }
 
         body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background: linear-gradient(145deg, #2b3b4e 0%, #1d2c38 100%);
+            background: linear-gradient(145deg, #1a2639 0%, #2c3e50 100%);
             min-height: 100vh;
             display: flex;
             justify-content: center;
             align-items: center;
-            margin: 0;
+            font-family: 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
             padding: 20px;
         }
 
-        .experiment-container {
-            background: rgba(30, 40, 50, 0.65);
-            backdrop-filter: blur(3px);
-            border-radius: 2.5rem;
-            padding: 1.5rem 2rem 2rem 2rem;
-            box-shadow: 0 20px 35px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+        /* 主卡片容器 */
+        .card {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(4px);
+            border-radius: 2rem;
+            padding: 1.8rem;
+            box-shadow: 0 25px 45px rgba(0, 0, 0, 0.3), inset 0 1px 2px rgba(255, 255, 255, 0.1);
             border: 1px solid rgba(255, 255, 255, 0.2);
         }
 
-        canvas {
-            display: block;
-            margin: 0 auto;
-            border-radius: 28px;
-            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5), inset 0 0 0 2px rgba(255, 255, 255, 0.15);
-            background-color: #e9f2e6;
-            cursor: pointer;
-        }
-
-        .controls {
-            margin-top: 1.5rem;
+        /* 主内容区：左右两栏布局 */
+        .magnifier-container {
             display: flex;
+            gap: 2rem;
             flex-wrap: wrap;
             justify-content: center;
-            align-items: center;
-            gap: 1.2rem;
-            background: rgba(0, 0, 0, 0.35);
-            padding: 0.9rem 1.8rem;
-            border-radius: 60px;
-            backdrop-filter: blur(4px);
+            align-items: flex-start;
+            background: #fef9e8;
+            border-radius: 1.5rem;
+            padding: 1.8rem 2rem;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
         }
 
-        .speed-panel {
-            display: flex;
-            align-items: center;
-            gap: 1rem;
-            background: #f4f9ff;
-            padding: 0.4rem 1.2rem;
+        /* 左侧图片区 */
+        .image-area {
+            position: relative;
+            background: #e9e9e9;
+            border-radius: 20px;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
+            display: inline-block;
+            overflow: hidden;
+            cursor: crosshair;
+        }
+
+        .original-img {
+            display: block;
+            width: 500px;
+            height: 500px;
+            object-fit: cover;
+            pointer-events: auto;
+            transition: filter 0.2s ease;
+            border-radius: 16px;
+        }
+
+        /* 右侧放大镜面板 */
+        .magnifier-panel {
+            background: #ffffffea;
+            border-radius: 24px;
+            padding: 1rem;
+            text-align: center;
+            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.2);
+            backdrop-filter: blur(2px);
+            transition: all 0.2s ease;
+            min-width: 280px;
+            border: 1px solid rgba(0, 0, 0, 0.08);
+        }
+
+        .magnifier-title {
+            font-weight: 600;
+            font-size: 1.1rem;
+            background: #2c3e50;
+            display: inline-block;
+            padding: 0.3rem 1.2rem;
             border-radius: 40px;
-            box-shadow: inset 0 1px 3px #0002, 0 4px 8px #0001;
+            color: white;
+            margin-bottom: 1rem;
+            letter-spacing: 1px;
+            box-shadow: inset 0 1px 0 rgba(255,255,255,0.2), 0 2px 4px rgba(0,0,0,0.1);
         }
 
-        .speed-panel label {
-            font-weight: 700;
-            color: #1e3c4c;
-            font-size: 1rem;
+        .magnifier-view {
+            background: #1e1e2f;
+            border-radius: 20px;
+            padding: 8px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-shadow: inset 0 0 0 1px rgba(255,255,255,0.2), 0 8px 20px rgba(0,0,0,0.2);
+        }
+
+        #magnifierCanvas {
+            display: block;
+            width: 280px;
+            height: 280px;
+            border-radius: 16px;
+            box-shadow: 0 0 0 2px white, 0 0 0 4px #ffb347;
+            background: #2d2d2d;
+            cursor: zoom-in;
+        }
+
+        /* 缩放控制信息 */
+        .zoom-info {
+            margin-top: 1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            gap: 1rem;
+            background: #f0f2f5;
+            padding: 0.6rem 1rem;
+            border-radius: 60px;
+        }
+
+        .zoom-label {
+            font-weight: bold;
+            color: #1e466e;
+            background: #ffdd99;
+            padding: 0.2rem 0.8rem;
+            border-radius: 30px;
+            font-size: 0.85rem;
+        }
+
+        .zoom-value {
+            font-size: 1.6rem;
+            font-weight: 800;
+            font-family: monospace;
+            background: #2c3e50;
+            color: #f7d44a;
+            padding: 0 0.6rem;
+            border-radius: 40px;
+            min-width: 85px;
+            display: inline-block;
             letter-spacing: 1px;
         }
 
-        select {
-            background: #ffffff;
-            border: none;
-            padding: 8px 16px;
-            border-radius: 32px;
-            font-size: 1rem;
-            font-weight: 600;
-            color: #0a2f3f;
-            cursor: pointer;
-            outline: none;
-            font-family: monospace;
-            box-shadow: 0 2px 6px rgba(0,0,0,0.2);
-            transition: all 0.2s ease;
+        .hint {
+            font-size: 0.75rem;
+            color: #4a627a;
+            display: flex;
+            align-items: center;
+            gap: 8px;
         }
 
-        select:hover {
-            background: #fff9e8;
-            transform: scale(1.02);
-        }
-
-        button {
-            background: #3c6e71;
-            border: none;
-            color: white;
+        .hint i {
+            font-style: normal;
             font-weight: bold;
-            padding: 8px 20px;
-            border-radius: 32px;
-            cursor: pointer;
-            font-size: 0.9rem;
-            box-shadow: 0 3px 6px #00000030;
-            transition: 0.15s linear;
-            font-family: inherit;
+            background: #2c3e50;
+            color: white;
+            padding: 2px 8px;
+            border-radius: 30px;
+            font-size: 0.7rem;
         }
 
-        button:hover {
-            background: #2c5a5d;
-            transform: translateY(-2px);
+        .footer-note {
+            margin-top: 0.8rem;
+            font-size: 0.7rem;
+            color: #555;
+            border-top: 1px dashed #bbb;
+            padding-top: 0.6rem;
         }
 
-        button:active {
-            transform: translateY(1px);
+        /* 默认放大镜面板隐藏（鼠标未悬浮时） */
+        .magnifier-panel.hidden-panel {
+            display: none;
         }
 
-        .status {
-            background: #1e2f32c9;
-            padding: 6px 14px;
-            border-radius: 32px;
-            color: #dfeef5;
-            font-size: 0.85rem;
-            font-family: monospace;
-            font-weight: 500;
-            backdrop-filter: blur(2px);
+        /* 悬浮状态显示面板 */
+        .magnifier-panel.active-panel {
+            display: block;
+            animation: fadeIn 0.2s ease;
         }
 
-        @media (max-width: 640px) {
-            .experiment-container {
-                padding: 1rem;
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.96); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        /* 响应式小屏适配 */
+        @media (max-width: 900px) {
+            .magnifier-container {
+                flex-direction: column;
+                align-items: center;
             }
-            .controls {
-                gap: 0.8rem;
-                padding: 0.6rem 1rem;
+            .original-img {
+                width: 380px;
+                height: 380px;
             }
-            select, button {
-                font-size: 0.8rem;
-                padding: 5px 12px;
+            #magnifierCanvas {
+                width: 240px;
+                height: 240px;
+            }
+        }
+
+        @media (max-width: 550px) {
+            .original-img {
+                width: 280px;
+                height: 280px;
+            }
+            #magnifierCanvas {
+                width: 220px;
+                height: 220px;
             }
         }
     </style>
 </head>
 <body>
-<div>
-    <div class="experiment-container">
-        <canvas id="slopeCanvas" width="900" height="450" style="width:100%; height:auto; max-width:900px; aspect-ratio:900/450"></canvas>
-        <div class="controls">
-            <div class="speed-panel">
-                <label>⚡ 运动速度：</label>
-                <select id="speedSelect">
-                    <option value="0.5">🐢 慢速 (0.5x)</option>
-                    <option value="1.0" selected>⚡ 标准 (1.0x)</option>
-                    <option value="1.8">🔥 快速 (1.8x)</option>
-                    <option value="2.8">🚀 极速 (2.8x)</option>
-                    <option value="4.0">💨 疯狂 (4.0x)</option>
-                </select>
-            </div>
-            <button id="resetBtn">🔄 重置小球位置</button>
-            <div class="status" id="speedStatus">当前速度系数: 1.00</div>
+
+<div class="card">
+    <div class="magnifier-container">
+        <!-- 左侧：原始图片区 -->
+        <div class="image-area">
+            <img id="sourceImage" class="original-img" src="https://picsum.photos/id/104/800/800" alt="高清风景图片"
+                 crossorigin="anonymous" 
+                 style="object-fit: cover;">
+            <!-- 一个虚拟的光标层不需要额外元素，监听图片本身 -->
         </div>
-        <div style="text-align: center; margin-top: 14px; font-size: 12px; color: #c0d6dd;">
-            ※ 斜坡角度约30° | 小球沿斜面滚动 | 速度偏好已自动保存至浏览器
+
+        <!-- 右侧：放大镜面板 (初始隐藏) -->
+        <div id="magnifierPanel" class="magnifier-panel hidden-panel">
+            <div class="magnifier-title">🔍 放大镜区域</div>
+            <div class="magnifier-view">
+                <canvas id="magnifierCanvas" width="280" height="280"></canvas>
+            </div>
+            <div class="zoom-info">
+                <span class="zoom-label">🔬 当前倍率</span>
+                <span id="zoomFactorDisplay" class="zoom-value">2.0x</span>
+                <div class="hint">
+                    <i>🖱️ 滚轮</i>
+                    <span>↑放大 ↓缩小</span>
+                </div>
+            </div>
+            <div class="footer-note">
+                💡 鼠标悬浮图片 → 显示放大镜 &nbsp;|&nbsp; 滚轮实时调节倍数
+            </div>
         </div>
     </div>
 </div>
 
 <script>
-    (function(){
-        // ----- 物理与画布参数 -------------------------------------------------
-        const canvas = document.getElementById('slopeCanvas');
-        const ctx = canvas.getContext('2d');
+    (function() {
+        // ---------- DOM 元素 ----------
+        const img = document.getElementById('sourceImage');
+        const magnifierPanel = document.getElementById('magnifierPanel');
+        const magnifierCanvas = document.getElementById('magnifierCanvas');
+        const zoomFactorDisplay = document.getElementById('zoomFactorDisplay');
         
-        // 固定画布尺寸 (逻辑分辨率)
-        const CANVAS_W = 900;
-        const CANVAS_H = 450;
-        canvas.width = CANVAS_W;
-        canvas.height = CANVAS_H;
+        // Canvas 绘制上下文 (2d)
+        const ctx = magnifierCanvas.getContext('2d');
         
-        // 斜坡几何定义 (从左侧高点 -> 右侧低点)
-        // 让斜坡起点 (startX, startY) 终点 (endX, endY)
-        const startX = 100;
-        const startY = 70;
-        const endX = CANVAS_W - 100;
-        const endY = CANVAS_H - 70;
+        // ---------- 放大镜参数 ----------
+        let zoomLevel = 2.0;            // 当前放大倍数 (默认2倍)
+        const MIN_ZOOM = 1.2;            // 最小放大倍率 1.2倍
+        const MAX_ZOOM = 5.0;            // 最大放大倍率 5倍
+        const ZOOM_STEP = 0.12;          // 每次滚动变化量
         
-        // 斜坡长度 (像素距离)
-        const slopeLength = Math.hypot(endX - startX, endY - startY);
-        // 角度 (弧度) 用于绘制阴影/辅助但不影响运动方向本质
-        const angleRad = Math.atan2(endY - startY, endX - startX);
+        // 存储当前鼠标在图片上的精确坐标 (相对于图片元素的像素坐标, 显示尺寸坐标系)
+        let currentMouseX = 0;
+        let currentMouseY = 0;
         
-        // 小球物理参数 (基于斜坡长度运动的归一化进度 t: 0~1)
-        // 为模拟真实滚动感, 速度是指进度变化的速率 (单位: 每秒进度变化值, 范围[0,1])
-        // 基础速度设为 0.8 (每秒从起点到终点可完成0.8次全程)，再乘以速度系数，但为了让体验直观，定义：
-        // 基础速度 = 0.65 (全程每秒)，不同速度系数使得最快达到约2.6倍全程每秒，运动平滑
-        const BASE_SPEED = 0.68;     // 每秒进度变化基数 (1表示1秒跑完整斜坡)
+        // 标记鼠标是否悬浮在图片上 (用于控制监听器以及是否绘制)
+        let isHovering = false;
         
-        // 小球半径 (物理像素)
-        const ballRadius = 16;
+        // 图片是否已完全加载完成 (保证自然尺寸可用)
+        let imageLoaded = false;
         
-        // 运动状态
-        let progress = 0.0;        // 0 = 在斜坡起点, 1 = 在斜坡终点
-        let animationId = null;
-        let lastTimestamp = 0;
+        // 缓存图片的原始自然尺寸 (宽/高)
+        let naturalImgWidth = 0;
+        let naturalImgHeight = 0;
         
-        // 速度倍率 (当前实际速度系数，从本地存储读取或默认1.0)
-        let currentSpeedFactor = 1.0;
+        // 图片显示区域的实时尺寸 (因为窗口缩放可能变动，但我们在每次绘制时重新获取，保持精准)
         
-        // DOM 元素
-        const speedSelect = document.getElementById('speedSelect');
-        const resetBtn = document.getElementById('resetBtn');
-        const speedStatusSpan = document.getElementById('speedStatus');
-        
-        // ----- 本地存储的key ----------
-        const STORAGE_KEY = 'slope_ball_speed_factor';
-        
-        // ----- 辅助函数: 根据进度计算小球实际坐标 (沿线段插值)
-        function getBallPosition(progress01) {
-            // 限制范围 [0,1]
-            const t = Math.min(1.0, Math.max(0.0, progress01));
-            const x = startX + (endX - startX) * t;
-            const y = startY + (endY - startY) * t;
-            return { x, y };
+        // ---------- 辅助函数: 更新倍率显示 ----------
+        function updateZoomDisplay() {
+            zoomFactorDisplay.innerText = zoomLevel.toFixed(1) + 'x';
         }
         
-        // ----- 绘制整个场景 (斜坡, 阴影, 小球, 细节) -----
-        function drawScene() {
-            if (!ctx) return;
-            ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
+        // ---------- 核心绘图函数: 根据当前鼠标坐标 + 放大倍数 绘制canvas内容 ----------
+        // 参数: mouseX, mouseY 是相对于图片显示区域左上角的坐标 (px) , 范围在 [0, imgDisplayWidth] x [0, imgDisplayHeight]
+        function drawMagnifierAt(mouseX, mouseY) {
+            // 健壮性校验: 图片未加载或者无效坐标 且 悬浮状态才绘制，但外部调用确保有效
+            if (!imageLoaded || !isHovering) return;
+            if (!img.complete || img.naturalWidth === 0) return;
             
-            // 1. 背景 (草地/天空风格)
-            const gradSky = ctx.createLinearGradient(0, 0, 0, CANVAS_H*0.6);
-            gradSky.addColorStop(0, '#c1e0fa');
-            gradSky.addColorStop(1, '#d9e6cf');
-            ctx.fillStyle = gradSky;
-            ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-            // 地面以下区域绘制泥土
-            ctx.fillStyle = '#a57c5c';
-            ctx.fillRect(0, CANVAS_H-40, CANVAS_W, 40);
-            ctx.fillStyle = '#7c5a3e';
-            for(let i=0;i<12;i++) {
-                ctx.beginPath();
-                ctx.moveTo(i*80, CANVAS_H-40);
-                ctx.lineTo(i*80+40, CANVAS_H-30);
-                ctx.lineTo(i*80-20, CANVAS_H-30);
-                ctx.fill();
+            // 获取图片当前实际显示尺寸 (可能因为CSS缩放, 但我们设置宽高固定为500px, 但为了兼容响应式动态获取)
+            const displayRect = img.getBoundingClientRect();
+            const displayWidth = displayRect.width;
+            const displayHeight = displayRect.height;
+            
+            if (displayWidth === 0 || displayHeight === 0) return;
+            
+            // 边界裁剪：确保鼠标坐标在图片显示区域内 (防止快速移出边缘导致意外)
+            let clampedX = Math.min(Math.max(mouseX, 0), displayWidth);
+            let clampedY = Math.min(Math.max(mouseY, 0), displayHeight);
+            
+            // 计算鼠标在图片上的相对比例 (0~1)
+            const ratioX = clampedX / displayWidth;
+            const ratioY = clampedY / displayHeight;
+            
+            // 对应自然图片上的像素坐标 (原始分辨率下的坐标)
+            const srcCenterX = ratioX * naturalImgWidth;
+            const srcCenterY = ratioY * naturalImgHeight;
+            
+            // 获得画布尺寸 (canvas绘图区的像素尺寸, 与CSS可能不同但要按照实际canvas绘图尺寸)
+            const canvasWidth = magnifierCanvas.width;   // 280px (固定)
+            const canvasHeight = magnifierCanvas.height; // 280px
+            
+            // 计算需要从原图截取的矩形尺寸 (宽/高 = canvas尺寸 / 放大倍数)
+            // 放大倍数 zoomLevel 表示将截取的区域拉伸到整个canvas上，所以截取源矩形宽 = canvas宽度 / zoomLevel
+            let srcRectWidth = canvasWidth / zoomLevel;
+            let srcRectHeight = canvasHeight / zoomLevel;
+            
+            // 防止截取区域过小 (由于zoom太大导致区域太小, 但依然允许, 最低不低于1像素)
+            srcRectWidth = Math.max(srcRectWidth, 1);
+            srcRectHeight = Math.max(srcRectHeight, 1);
+            
+            // 计算出源矩形左上角坐标 (以鼠标点为中心)
+            let srcLeft = srcCenterX - srcRectWidth / 2;
+            let srcTop = srcCenterY - srcRectHeight / 2;
+            
+            // 边界修正: 保证矩形不超出原始图像边界
+            // 超出左边界
+            if (srcLeft < 0) {
+                srcLeft = 0;
+            }
+            // 超出右边界
+            if (srcLeft + srcRectWidth > naturalImgWidth) {
+                srcLeft = naturalImgWidth - srcRectWidth;
+            }
+            // 超出上边界
+            if (srcTop < 0) {
+                srcTop = 0;
+            }
+            // 超出下边界
+            if (srcTop + srcRectHeight > naturalImgHeight) {
+                srcTop = naturalImgHeight - srcRectHeight;
             }
             
-            // 2. 绘制斜坡 (带有立体感的木板斜面)
-            ctx.beginPath();
-            ctx.moveTo(startX, startY);
-            ctx.lineTo(endX, endY);
-            ctx.lineTo(endX + 6, endY + 8);
-            ctx.lineTo(startX + 6, startY + 8);
-            ctx.fillStyle = '#b87c4f';
-            ctx.fill();
-            ctx.beginPath();
-            ctx.moveTo(startX, startY);
-            ctx.lineTo(endX, endY);
-            ctx.lineTo(endX + 2, endY + 4);
-            ctx.lineTo(startX + 2, startY + 4);
-            ctx.fillStyle = '#d6965c';
-            ctx.fill();
-            // 斜坡主线条 (加粗边缘)
-            ctx.beginPath();
-            ctx.moveTo(startX, startY);
-            ctx.lineTo(endX, endY);
-            ctx.lineWidth = 4;
-            ctx.strokeStyle = '#5a3a28';
-            ctx.stroke();
-            ctx.lineWidth = 2;
-            ctx.strokeStyle = '#f7d9a0';
-            ctx.beginPath();
-            ctx.moveTo(startX-2, startY-1);
-            ctx.lineTo(endX-2, endY-1);
-            ctx.stroke();
+            // 最后再一次确保源矩形宽高非负且有效
+            let finalSrcW = srcRectWidth;
+            let finalSrcH = srcRectHeight;
+            // 边界调整后如果宽度或高度变为负值（极端情况），设置为最小1并修复左上角
+            if (srcLeft + finalSrcW > naturalImgWidth) finalSrcW = naturalImgWidth - srcLeft;
+            if (srcTop + finalSrcH > naturalImgHeight) finalSrcH = naturalImgHeight - srcTop;
+            if (finalSrcW <= 0) finalSrcW = 1;
+            if (finalSrcH <= 0) finalSrcH = 1;
             
-            // 斜坡上的防滑木纹
-            ctx.save();
-            ctx.globalAlpha = 0.4;
-            ctx.lineWidth = 1.5;
-            ctx.strokeStyle = '#654321';
-            const steps = 12;
-            for(let i = 1; i <= steps; i++) {
-                const tSeg = i / steps;
-                const xSeg = startX + (endX - startX) * tSeg;
-                const ySeg = startY + (endY - startY) * tSeg;
-                const perpX = -(endY - startY) * 0.12;
-                const perpY = (endX - startX) * 0.12;
-                ctx.beginPath();
-                ctx.moveTo(xSeg - perpX, ySeg - perpY);
-                ctx.lineTo(xSeg + perpX, ySeg + perpY);
-                ctx.stroke();
+            // 清除画布，使用高质量绘图
+            ctx.clearRect(0, 0, canvasWidth, canvasHeight);
+            
+            // 绘制放大区域: 将原图的(srcLeft, srcTop, finalSrcW, finalSrcH) 区域绘制到整个canvas上(0,0,canvasWidth,canvasHeight)
+            // 注意：边缘拉伸可能轻微变形，但完美实现放大镜效果
+            try {
+                ctx.drawImage(
+                    img,
+                    srcLeft, srcTop, finalSrcW, finalSrcH,
+                    0, 0, canvasWidth, canvasHeight
+                );
+            } catch (err) {
+                console.warn("绘图失败，可能是跨域或图片未就绪", err);
             }
-            ctx.restore();
-            
-            // 标注起点终点小标记
-            ctx.fillStyle = '#2c5530';
-            ctx.shadowBlur = 0;
-            ctx.beginPath();
-            ctx.arc(startX, startY, 6, 0, 2*Math.PI);
-            ctx.fillStyle = '#397e3a';
-            ctx.fill();
-            ctx.fillStyle = 'white';
-            ctx.font = 'bold 12px "Segoe UI"';
-            ctx.fillText("起点", startX-18, startY-6);
-            ctx.beginPath();
-            ctx.arc(endX, endY, 6, 0, 2*Math.PI);
-            ctx.fillStyle = '#c9562c';
-            ctx.fill();
-            ctx.fillStyle = 'white';
-            ctx.fillText("终点", endX+5, endY-4);
-            
-            // 3. 绘制小球 (带高光与阴影，模拟滚动)
-            const ballPos = getBallPosition(progress);
-            // 投影 (在斜面上简单偏移)
-            ctx.shadowColor = "rgba(0,0,0,0.5)";
-            ctx.shadowBlur = 12;
-            ctx.shadowOffsetX = 3;
-            ctx.shadowOffsetY = 3;
-            ctx.beginPath();
-            ctx.arc(ballPos.x, ballPos.y, ballRadius, 0, Math.PI*2);
-            ctx.fillStyle = '#ff934f';
-            ctx.fill();
-            ctx.shadowBlur = 6;
-            ctx.beginPath();
-            ctx.arc(ballPos.x-2, ballPos.y-2, ballRadius*0.25, 0, Math.PI*2);
-            ctx.fillStyle = '#fff9e0';
-            ctx.fill();
-            ctx.beginPath();
-            ctx.arc(ballPos.x+1, ballPos.y+1, ballRadius*0.2, 0, Math.PI*2);
-            ctx.fillStyle = '#f0c080';
-            ctx.fill();
-            // 高光
-            ctx.shadowBlur = 0;
-            ctx.beginPath();
-            ctx.arc(ballPos.x-3, ballPos.y-4, 4, 0, Math.PI*2);
-            ctx.fillStyle = '#fffde7';
-            ctx.fill();
-            // 眼睛(可爱)
-            ctx.fillStyle = '#2f2e2e';
-            ctx.beginPath();
-            ctx.arc(ballPos.x-5, ballPos.y-4, 2.2, 0, 2*Math.PI);
-            ctx.fill();
-            ctx.fillStyle = 'white';
-            ctx.beginPath();
-            ctx.arc(ballPos.x-6, ballPos.y-5, 0.8, 0, 2*Math.PI);
-            ctx.fill();
-            // 运动方向小特效: 根据速度系数画动态拖尾感觉 (微量)
-            ctx.globalAlpha = 0.5;
-            for(let i=1;i<=3;i++) {
-                const backProgress = Math.max(0, progress - i * 0.025 * currentSpeedFactor);
-                const backPos = getBallPosition(backProgress);
-                ctx.beginPath();
-                ctx.arc(backPos.x, backPos.y, ballRadius*0.5, 0, 2*Math.PI);
-                ctx.fillStyle = `rgba(255,150,80,${0.2/i})`;
-                ctx.fill();
-            }
-            ctx.globalAlpha = 1;
-            
-            // 额外: 显示速度系数数值
-            ctx.font = "bold 16px 'Segoe UI', system-ui";
-            ctx.fillStyle = "#1a3a3f";
-            ctx.shadowBlur = 0;
-            ctx.fillText(`速度 x${currentSpeedFactor.toFixed(2)}`, CANVAS_W-130, 38);
-            ctx.font = "12px monospace";
-            ctx.fillStyle = "#28555c";
-            ctx.fillText("沿斜面滚动", CANVAS_W-130, 62);
         }
         
-        // ----- 更新动画循环 (基于 requestAnimationFrame 和时间差 实现与帧率无关的速度) -----
-        let lastFrameTime = null;
-        
-        function animate(currentTime) {
-            if (!animationId) return;
+        // ---------- 当鼠标移动时，获取相对于图片的坐标并刷新放大镜内容 ----------
+        function onMouseMove(e) {
+            if (!isHovering || !imageLoaded) return;
             
-            if (lastFrameTime === null) {
-                lastFrameTime = currentTime;
-                requestAnimationFrame(animate);
-                drawScene();
+            // 获取图片相对于视口的位置
+            const rect = img.getBoundingClientRect();
+            // 计算鼠标在图片显示区域的坐标 (相对左上角)
+            const mouseOffsetX = e.clientX - rect.left;
+            const mouseOffsetY = e.clientY - rect.top;
+            
+            // 边界限定 (防止超出图片区域传入无效负值)
+            let limitedX = Math.min(Math.max(mouseOffsetX, 0), rect.width);
+            let limitedY = Math.min(Math.max(mouseOffsetY, 0), rect.height);
+            
+            currentMouseX = limitedX;
+            currentMouseY = limitedY;
+            
+            // 实时绘制放大镜内容
+            drawMagnifierAt(currentMouseX, currentMouseY);
+        }
+        
+        // ---------- 滚轮缩放逻辑 (在悬浮时有效) ----------
+        function onWheel(e) {
+            if (!isHovering || !imageLoaded) {
                 return;
             }
+            // 阻止页面滚动
+            e.preventDefault();
             
-            // 计算时间差 (秒)
-            let delta = Math.min(0.033, (currentTime - lastFrameTime) / 1000);
-            if (delta <= 0) {
-                lastFrameTime = currentTime;
-                requestAnimationFrame(animate);
-                drawScene();
-                return;
+            // 获取滚轮方向: deltaY < 0 向上滚动 (放大); deltaY > 0 向下滚动 (缩小)
+            const delta = e.deltaY;
+            let newZoom = zoomLevel;
+            if (delta < 0) {
+                // 放大
+                newZoom = zoomLevel + ZOOM_STEP;
+            } else if (delta > 0) {
+                // 缩小
+                newZoom = zoomLevel - ZOOM_STEP;
             }
+            // 限制范围
+            newZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, newZoom));
+            // 精度保留两位
+            newZoom = Math.round(newZoom * 100) / 100;
             
-            // 根据速度系数和基础速度，更新进度
-            // 速度 = BASE_SPEED * currentSpeedFactor (每秒 progress 变化量)
-            const step = BASE_SPEED * currentSpeedFactor * delta;
-            let newProgress = progress + step;
-            
-            // 边界检测: 到达终点后重置为起点 (模拟循环运动，符合斜坡滚动趣味，也可根据需求不重置，这里采用循环重置，类似无限运动)
-            // 但为了符合直观"小球在斜坡上运动"，到达终点则回到起点重新开始，有一种周而复始的演示感，方便观察速度变化。
-            if (newProgress >= 1.0) {
-                newProgress = 0.0;
-                // 可增加终点复位特效，重置进度自然重新开始
-            }
-            // 防止负值
-            if (newProgress < 0) newProgress = 0;
-            progress = newProgress;
-            
-            // 更新场景绘制
-            drawScene();
-            
-            lastFrameTime = currentTime;
-            requestAnimationFrame(animate);
-        }
-        
-        // 启动动画循环 (确保单次)
-        function startAnimation() {
-            if (animationId) cancelAnimationFrame(animationId);
-            lastFrameTime = null;
-            animationId = requestAnimationFrame(animate);
-        }
-        
-        // 重置小球位置到起点
-        function resetBallPosition() {
-            progress = 0.0;
-            drawScene();
-            // 重置时保留速度设置，只需重绘即可，动画立即生效
-            // 为了体验，让小球重新从起点滚动
-        }
-        
-        // ----- 速度相关逻辑: 下拉列表改变时，更新系数 + 保存本地存储 -----
-        function updateSpeedFactorAndStore(newFactor) {
-            currentSpeedFactor = newFactor;
-            // 保存至 localStorage
-            localStorage.setItem(STORAGE_KEY, currentSpeedFactor.toString());
-            // 更新下拉框选中项 (保证UI同步)
-            const targetOption = Array.from(speedSelect.options).find(opt => Math.abs(parseFloat(opt.value) - currentSpeedFactor) < 0.01);
-            if (targetOption) {
-                speedSelect.value = targetOption.value;
-            } else {
-                // 如果不是预置值(理论上都是预置)，但仍能匹配
-                speedSelect.value = currentSpeedFactor.toString();
-            }
-            // 更新状态文本
-            speedStatusSpan.innerText = `当前速度系数: ${currentSpeedFactor.toFixed(2)}`;
-            // 重绘让显示的速度系数文字即时刷新
-            drawScene();
-        }
-        
-        // 监听下拉选择变化
-        function onSpeedChange() {
-            let selectedVal = parseFloat(speedSelect.value);
-            if (isNaN(selectedVal)) selectedVal = 1.0;
-            updateSpeedFactorAndStore(selectedVal);
-        }
-        
-        // 初始化加载本地存储速度系数
-        function loadSpeedFromLocal() {
-            const stored = localStorage.getItem(STORAGE_KEY);
-            let factor = 1.0;
-            if (stored !== null && !isNaN(parseFloat(stored))) {
-                factor = parseFloat(stored);
-                // 约束范围合理性 0.2 ~ 5.0
-                factor = Math.min(5.0, Math.max(0.3, factor));
-            } else {
-                factor = 1.0;
-            }
-            // 确保下拉框值与加载速度匹配, 若下拉没有完全匹配值则保留系数但会高亮最近项
-            currentSpeedFactor = factor;
-            const matchedOpt = Array.from(speedSelect.options).find(opt => Math.abs(parseFloat(opt.value) - factor) < 0.01);
-            if (matchedOpt) {
-                speedSelect.value = matchedOpt.value;
-            } else {
-                // 如果没有完全匹配(理论都有)，则强行增加一个option? 不用,保留但显示自定义
-                // 为了体验，创建临时匹配最接近
-                let closest = null;
-                let minDiff = Infinity;
-                for(let opt of speedSelect.options) {
-                    const val = parseFloat(opt.value);
-                    const diff = Math.abs(val - factor);
-                    if(diff < minDiff) {
-                        minDiff = diff;
-                        closest = opt;
-                    }
+            if (newZoom !== zoomLevel) {
+                zoomLevel = newZoom;
+                updateZoomDisplay();
+                // 缩放倍数改变后, 基于当前鼠标位置重新绘制放大镜内容
+                if (isHovering && imageLoaded && currentMouseX !== undefined && currentMouseY !== undefined) {
+                    drawMagnifierAt(currentMouseX, currentMouseY);
                 }
-                if(closest) speedSelect.value = closest.value;
-                // 重新同步系数到实际选中的系数，防止偏移
-                currentSpeedFactor = parseFloat(speedSelect.value);
             }
-            speedStatusSpan.innerText = `当前速度系数: ${currentSpeedFactor.toFixed(2)}`;
-            // 同步更新localStorage最终保证一致
-            localStorage.setItem(STORAGE_KEY, currentSpeedFactor.toString());
         }
         
-        // 监听重置按钮
+        // ---------- 鼠标进入图片区域: 显示放大镜面板, 开始监听移动&滚轮 ----------
+        function onMouseEnter(e) {
+            isHovering = true;
+            // 显示放大镜面板
+            magnifierPanel.classList.remove('hidden-panel');
+            magnifierPanel.classList.add('active-panel');
+            
+            // 获取进入时的鼠标坐标并初始化绘图
+            const rect = img.getBoundingClientRect();
+            let initX = e.clientX - rect.left;
+            let initY = e.clientY - rect.top;
+            initX = Math.min(Math.max(initX, 0), rect.width);
+            initY = Math.min(Math.max(initY, 0), rect.height);
+            currentMouseX = initX;
+            currentMouseY = initY;
+            
+            // 如果图片已加载完成则立刻绘制一帧
+            if (imageLoaded) {
+                drawMagnifierAt(currentMouseX, currentMouseY);
+            } else {
+                // 极端情况：图片还没完全加载好就悬浮，尝试延迟加载后再绘
+                if (img.complete && img.naturalWidth) {
+                    loadImageMeta();
+                    drawMagnifierAt(currentMouseX, currentMouseY);
+                }
+            }
+        }
+        
+        // 鼠标离开图片区域: 隐藏放大镜面板, 取消监听 (但监听外部不应再触发绘制, 但仍然保留事件取消鼠标移动绘图)
+        function onMouseLeave() {
+            isHovering = false;
+            // 隐藏面板
+            magnifierPanel.classList.remove('active-panel');
+            magnifierPanel.classList.add('hidden-panel');
+            // 不再绘制任何内容，同时清除canvas (可选保留旧内容或者清空)
+            if (ctx) {
+                ctx.clearRect(0, 0, magnifierCanvas.width, magnifierCanvas.height);
+            }
+        }
+        
+        // ---------- 加载图片元数据，获取自然尺寸 ----------
+        function loadImageMeta() {
+            if (img.complete && img.naturalWidth > 0) {
+                naturalImgWidth = img.naturalWidth;
+                naturalImgHeight = img.naturalHeight;
+                imageLoaded = true;
+                // 图片加载完成后如果当前正处于悬浮状态，立即重绘一次
+                if (isHovering && currentMouseX !== undefined && currentMouseY !== undefined) {
+                    drawMagnifierAt(currentMouseX, currentMouseY);
+                }
+            } else {
+                // 如果图片尚未complete, 等待load事件
+                img.addEventListener('load', function onLoad() {
+                    naturalImgWidth = img.naturalWidth;
+                    naturalImgHeight = img.naturalHeight;
+                    imageLoaded = true;
+                    if (isHovering) {
+                        drawMagnifierAt(currentMouseX, currentMouseY);
+                    }
+                    img.removeEventListener('load', onLoad);
+                });
+            }
+        }
+        
+        // ---------- 监听图片加载(包括异步网络图片) ----------
+        function initImageLoading() {
+            if (img.complete && img.naturalWidth !== 0) {
+                naturalImgWidth = img.naturalWidth;
+                naturalImgHeight = img.naturalHeight;
+                imageLoaded = true;
+            } else {
+                img.addEventListener('load', () => {
+                    naturalImgWidth = img.naturalWidth;
+                    naturalImgHeight = img.naturalHeight;
+                    imageLoaded = true;
+                    // 如果鼠标已经悬浮在图片上，重新绘制放大区域
+                    if (isHovering) {
+                        drawMagnifierAt(currentMouseX, currentMouseY);
+                    }
+                });
+                // 如果图片加载出错，使用备用图片或者提示, 为了实验不影响，默认picsum稳定
+                img.addEventListener('error', () => {
+                    console.warn("图片加载失败，请检查网络或更换图片地址");
+                    // 设置一个后备提示不影响体验, 但依然尝试显示，但无像素数据会导致绘图失败
+                    imageLoaded = false;
+                });
+            }
+        }
+        
+        // 窗口大小改变或者右侧画板尺寸无变化，但图片显示区域可能变化时坐标比例自动适配; 在鼠标移动重新获取rect即可
+        // 额外监听resize保证显示精确重新绘图（悬浮状态下）
+        function onWindowResize() {
+            if (isHovering && imageLoaded && currentMouseX !== undefined) {
+                // 重绘调整时需注意鼠标坐标是否需要重新映射? 但由于鼠标实际位置未变, 但图片尺寸改变，比例映射不变
+                // 但由于drawMagnifierAt内部基于当前储存的 currentMouseX/Y （相对旧图片的像素坐标）可能不准，
+                // 因为图片缩放后鼠标相对位置改变，但此时鼠标未移动，最好直接不处理，等待鼠标移动即可完美适配。
+                // 但为了体验, 可重新获取鼠标位置? 无法自动获取, 但用户稍微移动即可更新。  可不清空，简单清空画布，避免显示错位。
+                if (ctx) {
+                    ctx.clearRect(0, 0, magnifierCanvas.width, magnifierCanvas.height);
+                }
+            }
+        }
+        
+        // ---------- 设置监听器 ----------
         function bindEvents() {
-            speedSelect.addEventListener('change', onSpeedChange);
-            resetBtn.addEventListener('click', () => {
-                resetBallPosition();
-                // 增加微交互: 重置后可以快速看到速度变化对起点运动的影响
-            });
+            // 鼠标悬浮/离开
+            img.addEventListener('mouseenter', onMouseEnter);
+            img.addEventListener('mouseleave', onMouseLeave);
+            img.addEventListener('mousemove', onMouseMove);
+            // 滚轮事件: 注意必须绑定在图片上并阻止冒泡页面滚动，同时第三个参数 passive false 确保 preventDefault
+            img.addEventListener('wheel', onWheel, { passive: false });
+            // 窗口resize时重新适应（但不清除主要绘图, 避免视觉闪烁）
+            window.addEventListener('resize', onWindowResize);
         }
         
-        // 窗口尺寸自适应处理 (保持画布比例固定逻辑不变，但为了防止CSS干扰，重绘一下)
-        function handleResize() {
-            drawScene();
+        // 设置canvas的固定绘图尺寸（定义显式宽高像素值，保证画质）
+        function setupCanvas() {
+            // canvas 实际绘图尺寸 280x280 (与CSS宽高独立)
+            magnifierCanvas.width = 280;
+            magnifierCanvas.height = 280;
+            // 样式已经在CSS定义宽高, 保证无拉伸模糊
         }
         
-        // ----- 初始化整个实验-----
+        // 重置显示文本
+        function initialZoom() {
+            zoomLevel = 2.0;
+            updateZoomDisplay();
+        }
+        
+        // 图片地址支持高清晰度, 确保跨域属性 (crossorigin 已设置anonymous, 大多数图片支持)
+        // 额外：如果图片加载超时或者因网络问题，可以提供一个内嵌base64备用图，但picsum稳定可靠。
+        // 补充一点: 某些情况下picsum图片跨域策略友好，drawImage不受影响
+        
+        // 启动一切初始化
         function init() {
-            loadSpeedFromLocal();      // 从localStorage读取速度系数并同步下拉框
+            setupCanvas();
+            initialZoom();
+            initImageLoading();
             bindEvents();
-            startAnimation();
-            window.addEventListener('resize', () => { drawScene(); });
-            // 额外做一个保险，如果页面可见性变化时继续动画但不做额外操作
-            drawScene();
+            // 预置默认加载图片元数据
+            loadImageMeta();
+            // 开始时放大镜隐藏，无需初始绘制
         }
         
-        // 页面启动
+        // 执行
         init();
     })();
 </script>
 </body>
 </html>
+```
